@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Category Scanner</title>
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <header>
+    <h1>Сканер категорий <span id="cat-name"></span></h1>
+    <div id="status" class="status"></div>
+  </header>
+
+  <section class="panel controls">
+    <label class="wide">Категории (через запятую, CS2 на Twitch — Counter-Strike) <input id="s-category" type="text" maxlength="300"></label>
+    <label>Топ <input id="s-topN" type="number" min="5" max="50"></label>
+    <label title="Каналы меньше этого онлайна сканер не опрашивает и не хранит">Сканировать от, зрителей <input id="s-minViewers" type="number" min="0" max="100000" step="10" value="100"></label>
+    <label>Языки <input id="s-languages" type="text" placeholder="пусто = все, напр. ru"></label>
+    <label>Интервал, мин <input id="s-interval" type="number" min="1" max="30"></label>
+    <label class="check" title="Сканер анонимно читает чаты каналов (только чтение, без входа) и записывает с каждым замером, сколько сообщений написано и сколько аккаунтов писало. Тексты и имена не сохраняются."><input id="s-chatEnabled" type="checkbox" checked> Читать чат</label>
+    <label title="Чаты каналов меньше этого онлайна не читаются (не больше 200 каналов сразу, самые крупные первыми)">Чат от, зрителей <input id="s-chatMin" type="number" min="0" max="100000" step="10" value="100"></label>
+    <label class="wide" title="Только пометка в таблице: судятся они по тем же правилам">Официальные каналы <input id="s-official" type="text" placeholder="через запятую"></label>
+    <div class="buttons">
+      <button id="b-save">Сохранить</button>
+      <button id="b-start" class="primary">Старт</button>
+      <button id="b-stop">Стоп</button>
+      <button id="b-scan">Снять сейчас</button>
+    </div>
+  </section>
+
+  <section class="panel controls">
+    <label>Период
+      <select id="v-period">
+        <option value="1440">24 часа</option>
+        <option value="4320">3 дня</option>
+        <option value="10080">7 дней</option>
+        <option value="20160" selected>14 дней</option>
+        <option value="43200">30 дней</option>
+        <option value="0">всё</option>
+      </select>
+    </label>
+    <label title="Замеры с меньшим онлайном не участвуют в анализе и не рисуются">Анализ от, зрителей <input id="s-analysisMin" type="number" min="0" max="100000" step="50" value="500"></label>
+    <div class="cats"><span class="cats-title">Показывать категории</span><div id="v-cats" class="cats-list"></div></div>
+    <div class="buttons">
+      <label title="Пусто — вся база. Иначе выгружаются снимки с начала этого дня">Выгрузить с <input id="v-export-from" type="date"></label>
+      <button id="b-export-json" title="Файл сжимается gzip и пишется по частям прямо на диск">Экспорт JSON</button>
+      <button id="b-export-csv" title="Пишется по частям прямо на диск">Экспорт CSV</button>
+      <label class="button">Открыть JSON<input id="b-import" type="file" accept="application/json,application/gzip,.json,.gz" hidden></label>
+      <button id="b-own" hidden>Вернуться к своим данным</button>
+      <button id="b-clear" class="danger">Удалить данные</button>
+    </div>
+    <div id="work-note" class="note work"></div>
+    <div id="view-note" class="note"></div>
+    <div id="export-note" class="note"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Каналы с системными признаками манипуляции</h2>
+    <p class="hint">Судим стримы от двух часов при онлайне от <span class="min-viewers">500</span> зрителей и каналы, у которых таких стримов не меньше трёх. Системно: признаки есть в трёх стримах и больше. Нижняя граница: в стриме два сильных признака или один сильный с усилителем. Верхняя: хотя бы один сильный.</p>
+    <div id="summary"></div>
+  </section>
+
+  <section class="panel" id="detail" hidden>
+    <div class="panel-head"><h2 id="detail-title"></h2><button id="b-detail-close" title="Снять выбор канала">Закрыть</button></div>
+    <div id="detail-verdict" class="detail-verdict"></div>
+    <div class="zoom-bar" id="zoom-bar">
+      <span class="zoom-label">Период на графиках:</span>
+      <button type="button" data-h="6">6 ч</button>
+      <button type="button" data-h="24">24 ч</button>
+      <button type="button" data-h="72">3 дня</button>
+      <button type="button" data-h="168">7 дней</button>
+      <button type="button" data-h="0">Всё</button>
+      <button type="button" id="z-back" title="Сдвинуть окно назад">←</button>
+      <button type="button" id="z-fwd" title="Сдвинуть окно вперёд">→</button>
+      <span id="zoom-range" class="zoom-range"></span>
+      <span class="zoom-help">выделите участок мышью, Ctrl + колесо — приблизить или отдалить, двойной клик — весь период, клик по стриму в списке ниже — этот стрим</span>
+    </div>
+    <h3 class="chart-title">Онлайн и чат</h3>
+    <div class="chart"><canvas id="c-detail"></canvas></div>
+    <div id="detail-chat" hidden>
+      <div class="chart-grid" style="margin-top:16px">
+        <div><h3>Аккаунты в чате и авторы сообщений (логарифмическая шкала)</h3><div class="chart"><canvas id="c-detail-writers"></canvas></div></div>
+        <div><h3>Сообщений в минуту</h3><div class="chart"><canvas id="c-detail-msgs"></canvas></div></div>
+      </div>
+    </div>
+    <h3 class="chart-title" style="margin-top:16px">Стримы канала</h3>
+    <div class="table-wrap streams"><table id="t-streams"></table></div>
+  </section>
+
+  <section class="panel" data-needs-data>
+    <h2>Каналы</h2>
+    <p class="hint">В колонках признаков число стримов, где признак нашёлся. «Онлайн отдельно от чата» это низкая β или скачки онлайна, на которые чат не ответил: оба из одних и тех же счётчиков, поэтому считаются за один признак. Клик по строке открывает канал.</p>
+    <div class="table-wrap"><table id="t-channels"></table></div>
+    <button id="b-more" class="more" hidden></button>
+    <button id="b-few" class="more" hidden></button>
+  </section>
+
+  <section class="panel" data-needs-data>
+    <h2>Соотношение онлайна и чата (q)</h2>
+    <p class="hint">Сколько зрителей приходится на один аккаунт в чате. Каждый канал весит одинаково: столбец показывает, какую долю замеров каналы провели при таком соотношении. Крайние столбцы собирают всё, что ниже 0.1 и выше 10. Левее синей линии в чате больше аккаунтов, чем зрителей. Один такой замер ничего не значит, признаком он становится, если держится полчаса.</p>
+    <div id="q-charts" class="chart-grid"></div>
+  </section>
+
+  <section class="panel" data-needs-data>
+    <h2>Связь чата с онлайном (β)</h2>
+    <p class="hint">На сколько процентов меняется чат, когда онлайн меняется на 1%: медианный наклон по парам замеров стрима (Тейл — Сен). Для канала берётся медиана по его стримам. У обычных каналов около 0.9. Ниже 0.3 онлайн живёт отдельно от чата.</p>
+    <div id="beta-charts" class="chart-grid"></div>
+  </section>
+
+  <section class="panel" id="activity-panel" data-needs-data>
+    <h2>Активность чата</h2>
+    <p class="hint">Сколько аккаунтов из 100 сидящих в чате написали хотя бы одно сообщение за 30 минут (медиана канала). Тихий чат сам по себе не признак: чем крупнее канал, тем меньше доля пишущих.</p>
+    <div id="activity-note" class="note"></div>
+    <div id="activity-charts" class="chart-grid"></div>
+  </section>
+
+  <section class="panel" data-needs-data>
+    <h2>«Комета»: онлайн против чата</h2>
+    <p class="hint">Точка это канал в момент снимка, цвет показывает вывод по каналу. Живой канал лежит вдоль диагонали: онлайн растёт, растёт и чат. Клик по легенде прячет группу, клик по точке открывает канал.</p>
+    <div id="comet-thin" class="note quiet"></div>
+    <div class="chart tall"><canvas id="c-comet"></canvas></div>
+  </section>
+
+  <script src="lib/chart.umd.min.js"></script>
+  <script src="lib/db.js"></script>
+  <script src="analysis/signs.js"></script>
+  <script src="dashboard.js"></script>
+</body>
+</html>

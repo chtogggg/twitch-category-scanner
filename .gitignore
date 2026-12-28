@@ -1,0 +1,7 @@
+# exports of the scanner: they hold channel logins and measurements
+*category-scan-*.json
+*category-scan-*.json.gz
+*category-scan-*.csv
+*.zip
+node_modules/
+.DS_Store

@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Twitch Category Scanner",
+  "version": "0.8.0",
+  "description": "Records total viewers, chat size and chat activity (messages, authors) of the top channels of Twitch categories (Dota 2, CS2, ...) and looks for view- and chat-bots.",
+  "minimum_chrome_version": "120",
+  "permissions": [
+    "storage",
+    "alarms",
+    "unlimitedStorage"
+  ],
+  "host_permissions": [
+    "https://gql.twitch.tv/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Category Scanner",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'; img-src 'self' data:; connect-src https://gql.twitch.tv wss://irc-ws.chat.twitch.tv"
+  }
+}
